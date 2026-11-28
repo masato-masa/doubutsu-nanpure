@@ -22,7 +22,7 @@
   padding: 6px;
   border-radius: 20px;
   background: var(--board-line);
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 4px 14px rgb(115 80 86 / 0.1);
 }
 .hero-cell {
   display: block;
@@ -92,8 +92,4 @@
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 600;
-}
-.world-stars {
-  font-size: 0.75rem;
-  white-space: nowrap;
 }

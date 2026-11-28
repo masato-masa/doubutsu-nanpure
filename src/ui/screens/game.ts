@@ -92,7 +92,6 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       <div class="overlay game-message" hidden>
         <div class="sheet message-card">
           <p class="message-title">できた!</p>
-          <div class="parade" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<span class="pa" style="--k:${k}">${animalIcon(k + 1)}</span>`).join('')}</div>
           <p class="message-stars"></p>
           <p class="message-sub"></p>
           <div class="message-buttons">
@@ -186,7 +185,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const wait = view.celebrate();
     later(() => {
       q('.message-stars').innerHTML = stars(s);
-      q('.message-sub').textContent = hints ? `ヒント ${hints} かい` : 'ヒントなし!';
+      q('.message-sub').textContent = hints ? `ヒント ${hints} かい` : ''; // ヒントなしは ★3 が語る
       msg.hidden = false;
     }, wait);
   };

@@ -1,8 +1,11 @@
 import { ALL_LEVELS, starsOf } from '../levels.ts';
 
-// 他のゲームと被らない接頭辞（doubutsunanpure:）。面を作り直したら v を上げる。
+// 他のゲームと被らない接頭辞（doubutsunanpure:）。
+// クリア・★（KEY）は面の番号（1-1〜8-5）に付く。面の中身を作り直しても番号は同じなので引き継ぐ。
+// 途中のようす（KEY_SAVE）は盤そのものなので、面を作り直したら v を上げて捨てる（v2 = DN-3 で 40 面を作り直した 2026-11-29）。
 const KEY = 'doubutsunanpure:v1';
-const KEY_SAVE = 'doubutsunanpure:save:v1';
+const KEY_SAVE = 'doubutsunanpure:save:v2';
+const KEY_SAVE_OLD = 'doubutsunanpure:save:v1';
 type Rec = { stars: 1 | 2 | 3 };
 /** 途中のようす。v = 全マスの数（手がかり込み、文字列）、n = メモ（ビット）、h = ヒントの回数。 */
 export interface Saved {
@@ -36,6 +39,8 @@ const kv = {
     }
   },
 };
+
+kv.del(KEY_SAVE_OLD);
 
 const readObj = <T>(key: string): Record<string, T> => {
   try {
@@ -91,6 +96,7 @@ export class Progress {
     this.saves = {};
     kv.del(KEY);
     kv.del(KEY_SAVE);
+    kv.del(KEY_SAVE_OLD);
   }
 
   /** 途中のようす（離れても残る。続きから再開できる）。 */

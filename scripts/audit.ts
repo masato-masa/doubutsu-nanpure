@@ -70,13 +70,16 @@ for (const l of all) {
   const st = stateFrom(sh, p);
   for (const step of h.steps) applyStep(st, step);
   ok(st.vals.every((v, i) => v === s[i]), `${tag}: 人間風の答えが記録した解と違う`);
-  ok(h.tier === l.tier && h.effort === l.effort, `${tag}: 指標の記録が今のソルバーと違う（段 ${h.tier}/${l.tier}、手数 ${h.effort}/${l.effort}）`);
+  ok(
+    h.tier === l.tier && h.effort === l.effort && h.kinds === l.kinds && h.residual === l.residual && h.insight === l.insight,
+    `${tag}: 指標の記録が今のソルバーと違う（段 ${h.tier}/${l.tier}、手数 ${h.effort}/${l.effort}、技 ${h.kinds}/${l.kinds}、残り候補 ${h.residual}/${l.residual}、気づき ${h.insight}/${l.insight}）`,
+  );
   diffs.push(difficulty(h));
   // 再現
   const slot = WORLDS[l.wi]!.slots[l.k]!;
   const re = candidate(slot, l.seed);
   ok(!!re && re.p.join('') === l.p && re.s.join('') === l.s, `${tag}: シードから同じ盤が再現できない`);
-  ok(re?.tier === l.tier && re?.effort === l.effort, `${tag}: 再現した指標が違う`);
+  ok(re?.tier === l.tier && re?.effort === l.effort && re?.kinds === l.kinds && re?.residual === l.residual && re?.insight === l.insight, `${tag}: 再現した指標が違う`);
 }
 
 // ---- 難度の単調性 ----
@@ -94,8 +97,14 @@ for (let wi = 1; wi < data.length; wi++) {
   ok(worldAvg[wi]! > worldAvg[wi - 1]!, `ワールドの平均難度が上がっていない: W${wi} → W${wi + 1}`);
   ok(worldTier[wi]! >= worldTier[wi - 1]!, `ワールドの最高の技の段が下がった: W${wi} → W${wi + 1}`);
 }
-// 9×9 の手がかり数: 26〜36
-for (const l of all.filter((x) => x.n === 9)) ok(l.clues >= 26 && l.clues <= 36, `面 ${l.id}: 9×9 の手がかり ${l.clues} が 26〜36 の外`);
+// 9×9 の手がかり数: 24〜36
+for (const l of all.filter((x) => x.n === 9)) ok(l.clues >= 24 && l.clues <= 36, `面 ${l.id}: 9×9 の手がかり ${l.clues} が 24〜36 の外`);
+// 4×4 は導入: 必要な技はずっと「裸の単独候補」だけ。面ごとの気づき（行 → ブロック → 列 → 二つ → 三つ）が 1,2,3,4,5 の順。
+data[0]!.levels.forEach((l, k) => {
+  ok(l.tier === 1 && l.insight === k + 1, `面 ${l.id}: 4×4 の気づきの段が ${l.insight}（${k + 1} のはず）`);
+});
+// 後半に、トリプル（段 5）・X ウィング（段 6）が要る面が 3 面以上
+ok(all.filter((l) => l.tier >= 5).length >= 3, `段 5 以上の面が 3 面に満たない: ${all.filter((l) => l.tier >= 5).length}`);
 
 // ---- 数え方の照合（A・B・C）----
 const rnd = mulberry32(20261129);

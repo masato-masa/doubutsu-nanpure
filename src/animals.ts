@@ -8,7 +8,7 @@ export interface Animal {
 }
 
 export const ANIMALS: Animal[] = [
-  { id: 'neko', name: 'ねこ', color: '#f6b73c' },
+  { id: 'neko', name: 'ねこ', color: '#fbcd52' },
   { id: 'kaeru', name: 'かえる', color: '#62bb6a' },
   { id: 'buta', name: 'ぶた', color: '#f59db5' },
   { id: 'pengin', name: 'ぺんぎん', color: '#4a79c4' },

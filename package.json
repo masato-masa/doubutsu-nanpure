@@ -8,6 +8,7 @@
     "dev": "vite --port 5371 --strictPort",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types scripts/audit.ts",
+    "test:animals": "node --experimental-strip-types scripts/audit-animals.mjs",
     "levels": "node --experimental-strip-types scripts/gen-levels.ts",
     "deploy": "node scripts/deploy-pages.mjs"
   },

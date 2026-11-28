@@ -16,9 +16,7 @@ export interface ViewState {
   hintCell: number;
 }
 
-const THIN = 1.5; // マスどうしの線（px）
-const THICK = 4; // ブロックの境目の線（px）
-const PAD = 4; // 盤のふち（px）
+// 線とふちの太さは CSS の変数（--thin・--thick・--bpad。game.css）。小さな画面の 9×9 だけ細くして、マスを大きくする。
 
 export class BoardView {
   readonly el: HTMLElement;
@@ -44,13 +42,12 @@ export class BoardView {
       const parts: string[] = [];
       for (let k = 0; k < len; k++) {
         parts.push('minmax(0, 1fr)');
-        if (k < len - 1) parts.push(`${(k + 1) % per === 0 ? THICK : THIN}px`);
+        if (k < len - 1) parts.push((k + 1) % per === 0 ? 'var(--thick)' : 'var(--thin)');
       }
       return parts.join(' ');
     };
     this.el.style.gridTemplateColumns = track(n, s.bw);
     this.el.style.gridTemplateRows = track(n, s.bh);
-    this.el.style.padding = `${PAD}px`;
     for (let i = 0; i < n * n; i++) {
       const r = Math.floor(i / n);
       const c = i % n;
@@ -70,16 +67,27 @@ export class BoardView {
       this.el.appendChild(b);
     }
     host.prepend(this.el);
+    // マスのあいだの線とふちを押しても、いちばん近いマスを押したことにする（マスが小さい画面で指が外れにくい）
     this.tapHandler = (ev) => {
-      const t = (ev.target as HTMLElement).closest<HTMLElement>('.cell');
-      if (!t) return;
       ev.preventDefault();
-      this.events.onTap?.(Number(t.dataset.i));
+      this.events.onTap?.(this.cellAt(ev.clientX, ev.clientY));
     };
     this.el.addEventListener('pointerdown', this.tapHandler);
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(host);
     this.fit();
+  }
+
+  /** 画面の座標にいちばん近いマス。線やふちの上なら、隣り合うマスの真ん中で分ける。 */
+  private cellAt(x: number, y: number): number {
+    const n = this.s.n;
+    const pick = (at: (k: number) => DOMRect, v: number, lo: 'left' | 'top', hi: 'right' | 'bottom'): number => {
+      for (let k = 0; k < n - 1; k++) if (v < (at(k)[hi] + at(k + 1)[lo]) / 2) return k;
+      return n - 1;
+    };
+    const c = pick((k) => this.cells[k]!.getBoundingClientRect(), x, 'left', 'right');
+    const r = pick((k) => this.cells[k * n]!.getBoundingClientRect(), y, 'top', 'bottom');
+    return r * n + c;
   }
 
   /** 盤を、置き場所に収まる最大の正方形にする。 */

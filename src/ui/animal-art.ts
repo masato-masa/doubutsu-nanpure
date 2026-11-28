@@ -13,10 +13,10 @@ const cheek = (x: number, y: number): string => `<ellipse cx="${x}" cy="${y}" rx
 
 const BODY: Record<string, string> = {
   neko:
-    `<path d="M17 42 L22 10 L47 28 Z" fill="#f6b73c" ${st()}/><path d="M83 42 L78 10 L53 28 Z" fill="#f6b73c" ${st()}/>` +
+    `<path d="M17 42 L22 10 L47 28 Z" fill="#fbcd52" ${st()}/><path d="M83 42 L78 10 L53 28 Z" fill="#fbcd52" ${st()}/>` +
     `<path d="M25 34 L27 20 L38 28 Z" fill="#f59ab0"/><path d="M75 34 L73 20 L62 28 Z" fill="#f59ab0"/>` +
-    `<ellipse cx="50" cy="57" rx="38" ry="33" fill="#f6b73c" ${st()}/>` +
-    `<path d="M50 27 v9 M40 29 l3 8 M60 29 l-3 8" stroke="#c47d12" stroke-width="3.2" stroke-linecap="round" fill="none"/>` +
+    `<ellipse cx="50" cy="57" rx="38" ry="33" fill="#fbcd52" ${st()}/>` +
+    `<path d="M50 27 v9 M40 29 l3 8 M60 29 l-3 8" stroke="#d39a1e" stroke-width="3.2" stroke-linecap="round" fill="none"/>` +
     eye(35, 54) + eye(65, 54) + cheek(24, 66) + cheek(76, 66) +
     `<path d="M45.5 62 h9 l-4.5 5 Z" fill="#e8607a" ${st(1.8)}/>` +
     `<path d="M50 67 q-4 6 -9 3 M50 67 q4 6 9 3" fill="none" ${st(2.4)}/>` +
@@ -31,7 +31,7 @@ const BODY: Record<string, string> = {
     `<path d="M24 66 Q50 86 76 66" fill="none" ${st()}/>` + cheek(22, 70) + cheek(78, 70) +
     `<path d="M40 76 Q50 82 60 76" fill="#e8607a" opacity=".0"/>`,
   buta:
-    `<path d="M16 38 L22 8 L46 24 Z" fill="#f07f9f" ${st()}/><path d="M84 38 L78 8 L54 24 Z" fill="#f07f9f" ${st()}/>` +
+    `<path d="M14 42 Q6 16 26 12 Q40 12 46 26 Z" fill="#f07f9f" ${st()}/><path d="M86 42 Q94 16 74 12 Q60 12 54 26 Z" fill="#f07f9f" ${st()}/>` +
     `<circle cx="50" cy="57" r="37" fill="#f59db5" ${st()}/>` +
     eye(33, 48) + eye(67, 48) + cheek(22, 60) + cheek(78, 60) +
     `<ellipse cx="50" cy="66" rx="18" ry="13.5" fill="#fbc3d2" ${st()}/>` +

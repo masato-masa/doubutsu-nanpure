@@ -7,7 +7,7 @@
 //                   4 ペア           裸のペア・隠れたペア
 //                   5 トリプル       裸のトリプル
 //                   6 X ウィング
-import { popcount, topology, type Shape } from './logic.ts';
+import { popcount, topology, type Shape, type UnitKind } from './logic.ts';
 
 export type Tech = 'naked' | 'hidden' | 'pointing' | 'claiming' | 'nakedPair' | 'hiddenPair' | 'nakedTriple' | 'xwing';
 
@@ -40,6 +40,8 @@ export interface Step {
   elims: { cell: number; digit: number }[];
   /** 主役の組（topology().units の添字）。ポインティングならブロック、逆ならば線。 */
   unit: number;
+  /** 裸の単独候補だけ: そのマスの「ほかの種類」を見せている組の種類（最小の組み合わせ）。1 つなら「その行（列・ブロック）だけで決まる」。 */
+  via?: UnitKind[];
   /** もう 1 つの組（ポインティングで消す相手の線、逆ポインティングで消す相手のブロック、X ウィングの 2 本目）。 */
   unit2?: number;
   digits: number[];
@@ -98,6 +100,52 @@ function combos<T>(arr: T[], k: number, fn: (c: T[]) => boolean): boolean {
   return rec(0);
 }
 
+
+const KINDS: UnitKind[] = ['row', 'block', 'col'];
+/** 裸の単独候補（cell が d に決まる）の「気づき」: ほかの種類がすべて見えるようになる最小の組の種類。1 つ → 2 つ → 3 つの順に探す。 */
+export function nakedVia(st: State, cell: number, d: number): UnitKind[] {
+  const { units, unitsOf } = topology(st.s);
+  const need = (((1 << (st.s.n + 1)) - 1) & ~1) & ~bit(d);
+  const seen = new Map<UnitKind, number>();
+  for (const ui of unitsOf[cell]!) {
+    const u = units[ui]!;
+    let m = 0;
+    for (const i of u.cells) if (st.vals[i]) m |= bit(st.vals[i]!);
+    seen.set(u.kind, m);
+  }
+  const covers = (ks: UnitKind[]): boolean => (ks.reduce((a, k) => a | seen.get(k)!, 0) & need) === need;
+  const subsets: UnitKind[][] = [['row'], ['block'], ['col'], ['row', 'col'], ['row', 'block'], ['block', 'col']];
+  for (const ks of subsets) if (covers(ks)) return ks;
+  return KINDS;
+}
+
+/** 気づきの段（1 行だけ・2 ブロックだけ・3 列だけ・4 2 つの組み合わせ・5 3 つの組み合わせ）。 */
+const viaRank = (via: UnitKind[]): number => (via.length === 1 ? { row: 1, block: 2, col: 3 }[via[0]!] : via.length === 2 ? 4 : 5);
+
+/**
+ * 裸の単独候補だけで解けるとき、「どの気づきまで要るか」（1〜5）。順に許す気づきを広げ、最初に解けた段。
+ * 解けない（隠れた単独候補などが要る）ときは 0。
+ */
+export function insightOf(s: Shape, vals: readonly number[]): number {
+  for (let rank = 1; rank <= 5; rank++) {
+    const st = stateFrom(s, vals);
+    for (let guard = 0; guard < 400; guard++) {
+      let moved = false;
+      for (let i = 0; i < vals.length; i++) {
+        if (st.vals[i] || popcount(st.cand[i]!) !== 1) continue;
+        const d = digitsOf(st.cand[i]!, s.n)[0]!;
+        if (viaRank(nakedVia(st, i, d)) <= rank) {
+          place(st, i, d);
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    if (st.vals.every((v) => v)) return rank;
+  }
+  return 0;
+}
+
 /** 次の 1 手。maxTier を超える技は使わない。無ければ null（解けた・行き詰まり・矛盾）。 */
 export function nextStep(st: State, maxTier = 6): Step | null {
   const { s, vals, cand } = st;
@@ -110,7 +158,8 @@ export function nextStep(st: State, maxTier = 6): Step | null {
   for (let i = 0; i < N; i++) {
     if (!vals[i] && popcount(cand[i]!) === 1) {
       const d = digitsOf(cand[i]!, n)[0]!;
-      return { tech: 'naked', place: { cell: i, digit: d }, elims: [], unit: unitsOf[i]![0]!, digits: [d], cells: [i] };
+      const via = nakedVia(st, i, d);
+      return { tech: 'naked', place: { cell: i, digit: d }, elims: [], unit: unitsOf[i]![0]!, via, digits: [d], cells: [i] };
     }
   }
   if (maxTier < 2) return null;
@@ -250,6 +299,12 @@ export interface HumanResult {
   tier: number; // 使った技の最高段（0 = 空き無し）
   effort: number; // 手数の重み付き合計
   placements: number;
+  /** 使った技の種類数。 */
+  kinds: number;
+  /** いちばん高い段の技がはじめて要る時点で、盤に残っている候補（メモ）の数。 */
+  residual: number;
+  /** 裸の単独候補だけで解けるときの「気づきの段」（1〜5）。それ以外は 0。 */
+  insight: number;
 }
 
 /** 与えた盤を人間風ソルバーで最後まで解く。 */
@@ -259,18 +314,36 @@ export function solveHuman(s: Shape, vals: readonly number[], maxTier = 6): Huma
   let tier = 0;
   let effort = 0;
   let placements = 0;
+  const resAt: number[] = [];
+  const used = new Set<Tech>();
   for (let guard = 0; guard < 2000; guard++) {
     if (st.vals.every((v) => v)) break;
     const step = nextStep(st, maxTier);
     if (!step) break;
+    const tr = TIER[step.tech];
+    if (resAt[tr] === undefined) resAt[tr] = st.cand.reduce((a, m) => a + popcount(m), 0);
+    used.add(step.tech);
     applyStep(st, step);
     steps.push(step);
     tier = Math.max(tier, TIER[step.tech]);
     effort += WEIGHT[step.tech];
     if (step.place) placements++;
   }
-  return { solved: st.vals.every((v) => v), steps, tier, effort, placements };
+  const solved = st.vals.every((v) => v);
+  return {
+    solved,
+    steps,
+    tier,
+    effort,
+    placements,
+    kinds: used.size,
+    residual: resAt[tier] ?? 0,
+    insight: solved && tier === 1 ? insightOf(s, vals) : 0,
+  };
 }
 
-/** 難度の目安 1 つ。必要な最高の技が支配し、同じ段なら手間の合計で決まる。 */
-export const difficulty = (r: HumanResult): number => r.tier * 1000 + r.effort;
+/**
+ * 難度の目安 1 つ。必要な最高の技の段が支配し、同じ段のなかは細かい順に
+ *   手数の重み（effort）・使う技の種類数（8 点ずつ）・最高の技が要る時点の残り候補数（5 個で 1 点）・気づきの段（30 点ずつ、裸の単独候補だけの盤）。
+ */
+export const difficulty = (r: HumanResult): number => r.tier * 1000 + r.effort + 8 * r.kinds + Math.round(r.residual / 5) + 30 * r.insight;

@@ -27,6 +27,8 @@ export interface Slot {
   min: number; // 必要な最高の技がこの段以上であること
   clue: number; // 手がかりの目標数（これ以下になるまで穴をあける）
   tol: number; // 目標より何個多くても受け入れるか
+  ins?: number; // 裸の単独候補だけの盤で、要る「気づきの段」（1 行・2 ブロック・3 列・4 二つの組み合わせ・5 三つの組み合わせ）がこれと等しいこと
+  trials?: number; // 試す候補の最大数（省くと 4000）。トリプル・X ウィングが要る盤は少ないので多めに取る
 }
 
 export interface WorldSpec {
@@ -35,18 +37,28 @@ export interface WorldSpec {
   slots: Slot[];
 }
 
-const row = (n: number, cap: number, min: number | number[], clues: number[], tol = 1): Slot[] =>
-  clues.map((clue, k) => ({ n, cap, min: Array.isArray(min) ? min[k]! : min, clue, tol }));
+const row = (n: number, cap: number | number[], min: number | number[], clues: number[], tol: number | number[] = 1, extra: Partial<Slot> = {}): Slot[] =>
+  clues.map((clue, k) => ({
+    n,
+    cap: Array.isArray(cap) ? cap[k]! : cap,
+    min: Array.isArray(min) ? min[k]! : min,
+    clue,
+    tol: Array.isArray(tol) ? tol[k]! : tol,
+    ...extra,
+  }));
+const lessons = (ins: number[], clues: number[]): Slot[] => clues.map((clue, k) => ({ n: 4, cap: 1, min: 1, clue, tol: 0, ins: ins[k]! }));
 
 export const WORLDS: WorldSpec[] = [
-  { name: 'はじめの もり', n: 4, slots: row(4, 1, 1, [12, 10, 8, 6, 4]) },
+  // 4×4 は導入。必要な技はずっと「裸の単独候補」だけ。面ごとに違う気づきを順に教える: 行 → ブロック → 列 → 行と列 → 行・列・ブロックを合わせる。
+  { name: 'はじめの もり', n: 4, slots: lessons([1, 2, 3, 4, 5], [12, 10, 8, 6, 4]) },
   { name: 'こもれびの はら', n: 6, slots: row(6, 2, 1, [20, 18, 16, 15, 14]) },
   { name: 'ほしぞらの はら', n: 6, slots: row(6, 3, 2, [14, 13, 12, 11, 10]) },
   { name: 'ふもとの やま', n: 9, slots: row(9, 2, 2, [36, 35, 34, 33, 32]) },
   { name: 'くもの やま', n: 9, slots: row(9, 3, 2, [31, 31, 30, 30, 29]) },
   { name: 'たにまの やま', n: 9, slots: row(9, 4, 3, [30, 29, 29, 28, 28]) },
-  { name: 'かぜの やま', n: 9, slots: row(9, 5, [3, 3, 3, 4, 4], [28, 28, 27, 27, 26], 2) },
-  { name: 'いただきの やま', n: 9, slots: row(9, 6, 4, [28, 27, 27, 26, 26], 2) },
+  { name: 'かぜの やま', n: 9, slots: row(9, 4, [3, 4, 4, 4, 4], [28, 27, 26, 25, 25], 3) },
+  // 手がかりは 24 まで許す。トリプル（段 5）・X ウィング（段 6）が要る盤は 0.1〜0.3% しかないので、試す数を多くして探す。
+  { name: 'いただきの やま', n: 9, slots: row(9, 6, [4, 5, 5, 5, 6], [25, 26, 26, 26, 26], [1, 4, 4, 4, 4], { trials: 16000 }) },
 ];
 export const PER_WORLD = 5;
 /** 前の面より最低これだけ難しい（同じ段のなかで、手数が目に見えて増える）。 */
@@ -57,6 +69,9 @@ export interface Cand {
   s: number[];
   tier: number;
   effort: number;
+  kinds: number;
+  residual: number;
+  insight: number;
   steps: number;
   clues: number;
   diff: number;
@@ -90,7 +105,8 @@ export function candidate(slot: Slot, seed: number): Cand | null {
   if (clues > slot.clue + slot.tol) return null;
   const r = solveHuman(sh, p, slot.cap);
   if (!r.solved || r.tier < slot.min) return null;
-  return { p, s: sol, tier: r.tier, effort: r.effort, steps: r.steps.length, clues: countClues(p), diff: difficulty(r) };
+  if (slot.ins !== undefined && r.insight !== slot.ins) return null;
+  return { p, s: sol, tier: r.tier, effort: r.effort, kinds: r.kinds, residual: r.residual, insight: r.insight, steps: r.steps.length, clues: countClues(p), diff: difficulty(r) };
 }
 
 export interface LevelRec {
@@ -102,6 +118,9 @@ export interface LevelRec {
   trial: number;
   tier: number;
   effort: number;
+  kinds: number;
+  residual: number;
+  insight: number;
   clues: number;
 }
 
@@ -116,9 +135,9 @@ export function build(log = true): { name: string; n: number; levels: LevelRec[]
     for (let k = 0; k < PER_WORLD; k++) {
       const slot = W.slots[k]!;
       let best: { c: Cand; trial: number } | null = null;
-      // 前より難しい候補のうち、最も易しいものを採る（ゆるやかに上がるように）。条件に合う候補を 30 個集めるまで試す（最大 4000 回）。
+      // 前より難しい候補のうち、最も易しいものを採る（ゆるやかに上がるように）。条件に合う候補を 30 個集めるまで試す（最大 trials 回、既定 4000）。
       let matches = 0;
-      for (let t = 0; t < 4000 && matches < 30; t++) {
+      for (let t = 0; t < (slot.trials ?? 4000) && matches < 30; t++) {
         const c = candidate(slot, seedOf(index, t));
         if (!c || c.diff < prev + gap(slot.n, c.diff, prev) || seen.has(formatGrid(c.p))) continue;
         matches++;
@@ -136,9 +155,12 @@ export function build(log = true): { name: string; n: number; levels: LevelRec[]
         trial: best.trial,
         tier: best.c.tier,
         effort: best.c.effort,
+        kinds: best.c.kinds,
+        residual: best.c.residual,
+        insight: best.c.insight,
         clues: best.c.clues,
       });
-      if (log) console.log(`${w + 1}-${k + 1}  n=${slot.n} 手がかり ${best.c.clues}  段 ${best.c.tier}  手数の重み ${best.c.effort}  難度 ${best.c.diff}  (試行 ${best.trial})`);
+      if (log) console.log(`${w + 1}-${k + 1}  n=${slot.n} 手がかり ${best.c.clues}  段 ${best.c.tier}  手数の重み ${best.c.effort}  技 ${best.c.kinds} 種  残り候補 ${best.c.residual}  気づき ${best.c.insight}  難度 ${best.c.diff}  (試行 ${best.trial})`);
       index++;
     }
     out.push({ name: W.name, n: W.n, levels });

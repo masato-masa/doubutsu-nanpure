@@ -43,9 +43,17 @@ export function describe(s: Shape, step: Step, finalCell: number, finalDigit: nu
   void finalCell;
   let reason: string;
   switch (step.tech) {
-    case 'naked':
-      reason = `ここに おけるのは ${a} だけ`;
+    case 'naked': {
+      // 気づきを教える: どの組を見れば決まるか（1 つだけなら「その行（列・ブロック）の のこり」）
+      const via = step.via ?? [];
+      reason =
+        via.length === 1
+          ? `この ${UNIT_NAME[via[0]!]}の のこりは ${a} だけ`
+          : via.length === 2
+            ? `${via.map((k) => UNIT_NAME[k]).join(' と ')} を あわせると ここは ${a} だけ`
+            : `行・列・ブロックを あわせると ここは ${a} だけ`;
       break;
+    }
     case 'hidden':
       reason = `${unit}で ${a} が おけるのは ここだけ`;
       break;
