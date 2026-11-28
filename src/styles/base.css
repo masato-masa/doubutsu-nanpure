@@ -1,0 +1,34 @@
+/* 共通のクロームは shared/ にある（出どころは shared-ui）。ここはこのゲームの色と外枠。 */
+@import './shared/tokens.css';
+@import './shared/chrome.css';
+
+:root {
+  --hint: #ff9d2e;
+  --star: #f3c55a;
+  --board-line: #cdbdb2; /* 盤の線（マスの隙間に見える地の色） */
+  --cell: #ffffff;
+  --cell-alt: #f3f6fa; /* 市松のブロック（ごくうすい青み） */
+  --cell-given: #ebdfd3; /* 最初からあるマス */
+  --cell-peer: #efe9fb; /* 選んだマスと同じ行・列・ブロック */
+  --cell-sel: #d8cdf7;
+  --cell-same: #ffe7a1; /* 選んだどうぶつと同じ種類 */
+  --cell-focus: #fff0d2; /* ヒントで見るところ */
+  --cell-wrong: #f9c9c3;
+}
+
+html,
+body {
+  min-height: 100%;
+  overscroll-behavior: none;
+}
+
+.app {
+  max-width: 592px;
+  margin: 0 auto;
+}
+.star {
+  color: #e4d9d2;
+}
+.star.on {
+  color: var(--star);
+}

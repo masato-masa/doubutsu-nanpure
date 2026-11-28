@@ -1,0 +1,35 @@
+{
+  "name": "どうぶつナンプレ",
+  "short_name": "どうぶつナンプレ",
+  "start_url": "/doubutsu-nanpure/",
+  "scope": "/doubutsu-nanpure/",
+  "display": "standalone",
+  "background_color": "#f6f5ef",
+  "theme_color": "#f6f5ef",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/doubutsu-nanpure/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/doubutsu-nanpure/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/doubutsu-nanpure/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/doubutsu-nanpure/",
+  "description": "数字のかわりに、かわいいどうぶつで遊ぶナンプレ。4×4・6×6・9×9の全 40 面、答えはひとつだけ、ヒントは理由つき。",
+  "lang": "ja",
+  "categories": [
+    "games",
+    "puzzle"
+  ]
+}
